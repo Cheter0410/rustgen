@@ -1,0 +1,22 @@
+[package]
+name = "rustgen"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
+
+[features]
+# per-chunk profiling counters (wg_stats); off in normal builds
+stats = []
+
+[[bin]]
+name = "replay"
+path = "src/bin/replay.rs"

@@ -1,0 +1,105 @@
+plugins {
+	id 'net.fabricmc.fabric-loom' version "${loom_version}"
+}
+
+fabricApi {
+	configureTests {
+		createSourceSet = true
+		modId = "rustgen-gametest"
+		enableGameTests = false
+		enableClientGameTests = true
+		eula = true
+	}
+}
+
+dependencies {
+	// To change the versions see the gradle.properties file
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+
+	// Only used by the client game tests in src/gametest, Rustgen itself does not depend on Fabric API.
+	gametestImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+}
+
+// The native library is built from native/ with cargo and bundled for every supported platform.
+// -PskipWindows builds only the Linux library (for development without MinGW-w64).
+def nativeDir = file("native")
+def rustFlags = "--remap-path-prefix=${nativeDir}=rustgen"
+def natives = [
+	[name: "Linux", target: null, file: "target/release/librustgen.so", into: "natives/linux-x86_64"],
+	[name: "Windows", target: "x86_64-pc-windows-gnu", file: "target/x86_64-pc-windows-gnu/release/rustgen.dll", into: "natives/windows-x86_64"],
+]
+if (project.hasProperty("skipWindows")) {
+	natives = natives.findAll { it.target == null }
+}
+
+def nativeTasks = natives.collect { n ->
+	tasks.register("cargoBuild${n.name}", Exec) {
+		group = "build"
+		description = "Builds the native library for ${n.name} with cargo."
+		workingDir nativeDir
+		environment "RUSTFLAGS", rustFlags
+		commandLine(["cargo", "build", "--release", "--locked", "--lib"] + (n.target ? ["--target", n.target] : []))
+		inputs.dir(new File(nativeDir, "src"))
+		inputs.files(new File(nativeDir, "Cargo.toml"), new File(nativeDir, "Cargo.lock"))
+		outputs.file(new File(nativeDir, n.file))
+	}
+}
+
+tasks.register("cargoTest", Exec) {
+	group = "verification"
+	description = "Runs the native unit tests."
+	workingDir nativeDir
+	environment "RUSTFLAGS", rustFlags
+	commandLine "cargo", "test", "--release", "--locked"
+}
+check.dependsOn("cargoTest")
+
+processResources {
+	def version = project.version
+	inputs.property "version", version
+	dependsOn nativeTasks
+
+	filesMatching("fabric.mod.json") {
+		expand "version": version
+	}
+	natives.each { n ->
+		from(new File(nativeDir, n.file)) { into n.into }
+	}
+}
+
+// Client game test: creates a singleplayer world and checks that new terrain is generated natively.
+// It runs headless (SDL offscreen video, OpenAL null audio); -Pvisible shows the window,
+// -PjvmArgs="-Dfoo=1 -Dbar=2" passes extra JVM arguments.
+loom.runs.matching { it.name == "clientGameTest" }.configureEach {
+	if (!project.hasProperty("visible")) {
+		environmentVariable("SDL_VIDEODRIVER", "offscreen")
+		environmentVariable("ALSOFT_DRIVERS", "null")
+	}
+	if (project.hasProperty("jvmArgs")) {
+		project.property("jvmArgs").toString().split(" ").each { if (it) vmArg(it) }
+	}
+}
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.release = 25
+}
+
+java {
+	// Loom will automatically attach sourcesJar to a RemapSourcesJar task and to the "build" task
+	// if it is present.
+	// If you remove this line, sources will not be generated.
+	withSourcesJar()
+
+	sourceCompatibility = JavaVersion.VERSION_25
+	targetCompatibility = JavaVersion.VERSION_25
+}
+
+jar {
+	def projectName = project.name
+	inputs.property "projectName", projectName
+
+	from("LICENSE") {
+		rename { "${it}_$projectName"}
+	}
+}

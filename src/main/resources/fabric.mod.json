@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "rustgen",
+  "version": "${version}",
+  "name": "Rustgen",
+  "description": "Faster world generation. The most expensive generation steps run in native code written in Rust, and the generated chunks stay bit-identical to vanilla.",
+  "authors": ["Cheter0410"],
+  "contact": {
+    "homepage": "https://modrinth.com/mod/rustgen",
+    "sources": "https://github.com/Cheter0410/rustgen",
+    "issues": "https://github.com/Cheter0410/rustgen/issues"
+  },
+  "license": "LGPL-3.0-only",
+  "icon": "assets/rustgen/icon.png",
+  "environment": "*",
+  "entrypoints": { "main": ["com.cheter0410.rustgen.Rustgen"] },
+  "mixins": ["rustgen.mixins.json"],
+  "depends": { "fabricloader": ">=0.20.1", "minecraft": "~26.3", "java": ">=25" }
+}

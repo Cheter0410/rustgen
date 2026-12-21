@@ -1,0 +1,12 @@
+{
+	"schemaVersion": 1,
+	"id": "rustgen-gametest",
+	"version": "1.0.0",
+	"name": "Rustgen Game Tests",
+	"environment": "*",
+	"entrypoints": {
+		"fabric-client-gametest": [
+			"com.cheter0410.rustgen.gametest.RustgenClientGameTest"
+		]
+	}
+}
